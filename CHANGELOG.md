@@ -1,5 +1,29 @@
 # Changelog
 
+## v3.3.31-vessel-parser-20261205 — real-world order parser fixtures (2026-12-05)
+
+- Vessel order parser now ignores a leading emoji/bullet when detecting a vessel
+  line, so `👉Mv.GLBS Might` is recognised as the mother vessel.
+- `Lighter Program :` is treated as a section heading, never as a lighter name.
+- `M#` markers are handled: the trailing `M#` is stripped from the lighter name
+  and the mobile on the same line is captured.
+- Inline `Capacity : … Destination : …` on the lighter line is split into the
+  capacity and destination columns instead of becoming one long destination.
+- A capacity suffix glued to the name (`Mostafa Hakim/1800Mts`) is split into
+  `lighterVessel = Mostafa Hakim` and `capacity = 1800 MTS`.
+- `Commodity :` is mapped to `cargo`.
+- Added three golden parser tests from the Owner's real fixtures (emoji mother,
+  one lighter + At-O/A mother, one mother + three numbered lighters).
+- Parser-only release: no database migration, no outbound message, no backfill
+  send. The vessel backfill script keeps `ALRIFAI_VESSEL_DRAFT_OUTBOUND_ENABLED=0`
+  and the draft worker stays disabled.
+- Tests: typecheck, lint 0 errors, unit 204/204.
+- Deployed as `local/al-rifai-platform:v3.3.31-vessel-parser-20261205`; rollback
+  `v3.3.30-owner-fixes-20261205`.
+- Next phase (not in this release): office-assignment forwarding/confirmation,
+  CONFIRMED recovery program, vessel-only 24-hour delete, review-row soft delete
+  (cash excluded), release one-row/alias/destination.
+
 ## v3.3.30-owner-fixes-20261205 — standardised lookup + admin-only review delete (2026-12-05)
 
 - Standardised employee lookup/type-ahead across the three operating domains

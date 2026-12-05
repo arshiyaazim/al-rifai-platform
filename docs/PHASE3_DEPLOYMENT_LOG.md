@@ -216,3 +216,36 @@ Vessel office-assignment forwarding/confirmation/recovery/24-hour delete and the
 release one-row/alias/destination model remain scheduled for the next phase
 (migrations, worker and live-outbound verification required).
 
+
+---
+
+## 2026-12-05 — v3.3.31-vessel-parser-20261205 (parser fixtures)
+
+**Release tag:** `v3.3.31-vessel-parser-20261205`
+**Image:** `local/al-rifai-platform:v3.3.31-vessel-parser-20261205`
+**Commit:** the commit carrying the tag (`HEAD` at deploy; image label
+`org.opencontainers.image.revision` equals `git rev-parse HEAD`)
+**Database:** `alrifai_v2_phase3` (no schema change, no data write)
+**Rollback image:** `local/al-rifai-platform:v3.3.30-owner-fixes-20261205`
+
+### Scope
+- Vessel order parser: emoji-prefixed mother line, `Lighter Program` heading,
+  `M#` mobile marker, inline capacity/destination, capacity suffix on the lighter
+  name, `Commodity` → cargo.
+- Three golden fixtures from the Owner's real messages; parser-only.
+- No outbound message; backfill keeps the draft outbound flag `0` and the worker
+  disabled.
+
+### Verification
+| Check | Result |
+|---|---|
+| typecheck | 0 errors |
+| lint | 0 errors, 1 pre-existing warning |
+| unit tests | 204/204 (3 new golden fixtures) |
+| production health | app healthy; `/login` 200 |
+
+### Not in this release
+Office-assignment forwarding/confirmation, CONFIRMED recovery, vessel-only
+24-hour delete, review-row soft delete (cash excluded), release one-row/alias/
+destination.
+
