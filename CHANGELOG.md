@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.3.34-delete-reason-20261205 — delete reason enforced everywhere (2026-12-05)
+
+- The server now refuses any review/cash delete without a non-empty reason
+  (`DELETE_REASON_REQUIRED`), in addition to the admin capability gate.
+- The vessel review sidebar now asks for the reason and sends it; cash,
+  attendance and employee review panels already did.
+- No database change and no outbound message. Unit 205/205.
+- Deployed as `local/al-rifai-platform:v3.3.34-delete-reason-20261205`;
+  rollback `v3.3.33-parser-newlines-20261205`.
+
 ## v3.3.33-parser-newlines-20261205 — escaped-newline parser hotfix (2026-12-05)
 
 - Finishing audit compared the old and new vessel parser against 60 real mirrored

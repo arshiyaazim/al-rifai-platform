@@ -317,3 +317,20 @@ example still failed in production despite v3.3.31.
 | parser replay | escaped example now yields the correct mother/lighter/capacity |
 | production | app + sync healthy; `/login` 200 |
 
+
+---
+
+## 2026-12-05 — v3.3.34-delete-reason-20261205 (reason enforcement)
+
+**Release tag:** `v3.3.34-delete-reason-20261205`
+**Image:** `local/al-rifai-platform:v3.3.34-delete-reason-20261205`
+**Commit:** the commit carrying the tag (HEAD at deploy)
+**Database:** `alrifai_v2_phase3` (no change)
+**Rollback image:** `local/al-rifai-platform:v3.3.33-parser-newlines-20261205`
+
+### Scope
+- `deletePendingReview()` rejects an empty reason for both review items and
+  pending cash submissions.
+- The vessel review sidebar prompts for a reason (all other review panels did).
+- No schema change, no outbound message.
+

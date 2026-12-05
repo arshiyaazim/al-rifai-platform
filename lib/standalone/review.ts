@@ -622,6 +622,7 @@ export async function deletePendingReview(
   // Double gate: capability (ADMIN-only by policy) plus an explicit role check.
   if (!can(actor, 'review.decide')) throw new DomainError('CAPABILITY_REQUIRED', 403, 'review.decide');
   if (actor.role !== 'ADMIN') throw new DomainError('ADMIN_REQUIRED', 403);
+  if (!String(reason ?? '').trim()) throw new DomainError('DELETE_REASON_REQUIRED', 400);
   return txOwner(async (client) => {
     if (kind === 'cash_submission') {
       const found = await client.query<{id: string; state: string; payload: Record<string, unknown>}>(

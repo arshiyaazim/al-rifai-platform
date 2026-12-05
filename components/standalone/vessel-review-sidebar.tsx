@@ -113,9 +113,10 @@ export function VesselReviewSidebar({
 
   async function remove() {
     if (!row || row.kind !== 'item') return;
-    if (!window.confirm('Delete this pending vessel submission permanently? If it targets an existing program, that program is deleted too.')) return;
+    const why = window.prompt('Delete this pending vessel submission permanently? Reason (required):');
+    if (!why || !why.trim()) return;
     setBusy('delete'); setError('');
-    try { await post({action: 'delete', kind: 'review_item', id: row.id}); onDone(); }
+    try { await post({action: 'delete', kind: 'review_item', id: row.id, reason: why.trim()}); onDone(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Delete failed.'); }
     finally { setBusy(''); }
   }
