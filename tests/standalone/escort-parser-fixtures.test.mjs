@@ -65,3 +65,15 @@ test('parses one mother with three numbered lighters and splits capacity', () =>
   assert.equal(blocks[1].fields.capacity, '1100 MTS');
   assert.equal(blocks[2].fields.capacity, '1800 MTS');
 });
+
+test('parses the same message when the mirror stores escaped newlines', () => {
+  // The WhatsApp mirror stores some rows with the two characters \\n instead
+  // of real line breaks; the parser must normalise them before the line grammar.
+  const escaped = glbs.replace(/\n/g, '\\n');
+  const blocks = parseEscortOrder(escaped, {messageDate: '2026-12-04'});
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].fields.motherVessel, 'GLBS Might');
+  assert.equal(blocks[0].fields.lighterVessel, 'Celesta');
+  assert.equal(blocks[0].fields.capacity, '2000 m.t');
+  assert.equal(blocks[0].fields.destination, 'Meghna');
+});

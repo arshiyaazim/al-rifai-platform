@@ -283,3 +283,37 @@ destination.
 Review Queue row 24-hour auto-delete (cash excluded), office-assignment
 forwarding/confirmation, CONFIRMED recovery, release one-row/alias/destination.
 
+
+---
+
+## 2026-12-05 — v3.3.33-parser-newlines-20261205 (escaped-newline hotfix)
+
+**Release tag:** `v3.3.33-parser-newlines-20261205`
+**Image:** `local/al-rifai-platform:v3.3.33-parser-newlines-20261205`
+**Commit:** the commit carrying the tag (`HEAD` at deploy; image label
+`org.opencontainers.image.revision` equals `git rev-parse HEAD`)
+**Database:** `alrifai_v2_phase3` (no change)
+**Rollback image:** `local/al-rifai-platform:v3.3.32-vessel-delete-grace-20261205`
+
+### Audit finding
+A read-only replay of the old and new vessel parser over 60 real mirrored
+messages showed 49 differences. Most were formatted assignment texts previously
+unparsed because the mirror stored newlines as literal `\n`; the Owner's first
+example still failed in production despite v3.3.31.
+
+### Fix
+- Normalise `\r\n`, `\n`, `\r` before splitting parser input.
+- Add a fixture that uses the exact escaped mirror text.
+- No release-group message uses the escaped form (0 rows), so release parsing is
+  unaffected.
+- App and sync are deployed from the same image tag (sync was on v3.3.29).
+
+### Verification
+| Check | Result |
+|---|---|
+| typecheck | 0 errors |
+| lint | 0 errors, 1 pre-existing warning |
+| unit | 205/205 |
+| parser replay | escaped example now yields the correct mother/lighter/capacity |
+| production | app + sync healthy; `/login` 200 |
+

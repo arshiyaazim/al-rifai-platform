@@ -1,5 +1,21 @@
 # Changelog
 
+## v3.3.33-parser-newlines-20261205 — escaped-newline parser hotfix (2026-12-05)
+
+- Finishing audit compared the old and new vessel parser against 60 real mirrored
+  messages and found that some rows store newlines as literal backslash+n. The
+  v3.3.31 fixtures used real newlines, so the Owner's first example still parsed
+  as one blob in production.
+- `parseEscortOrder()` now normalises `\r\n`, `\n` and `\r` before splitting
+  lines. Real newlines are unaffected; release-group messages contain none of the
+  escaped form (verified: 0 rows).
+- Added a golden test using the exact mirror representation; unit 205/205.
+- No database change, no outbound message, no backfill send.
+- Deployment note: the sync container was still on v3.3.29 and is now deployed
+  with the same v3.3.33 image so app and sync match.
+- Deployed as `local/al-rifai-platform:v3.3.33-parser-newlines-20261205`;
+  rollback `v3.3.32-vessel-delete-grace-20261205`.
+
 ## v3.3.32-vessel-delete-grace-20261205 — 24-hour vessel delete grace (2026-12-05)
 
 - Migration `031` adds `voided_at`, `voided_by`, `void_reason` and
