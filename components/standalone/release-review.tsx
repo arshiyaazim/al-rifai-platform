@@ -7,6 +7,7 @@ import {toast} from 'sonner';
 import {AppToaster} from '@/components/standalone/app-toaster';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
+import {EmployeeLookup} from '@/components/standalone/employee-lookup';
 import {displayMobile} from '@/lib/display-mobile';
 import {dateDdMmYyyy} from '@/lib/export-format';
 import type {ReleaseSlipRow, ReleaseStatus} from '@/lib/standalone/release-slips';
@@ -166,9 +167,21 @@ export function ReleaseReview({initial, canRelease}: {initial: ReleaseSlipRow[];
       </div>
 
       <div className="ui-filter-row">
-        <label style={{flex: '1 1 220px'}}>Escort search
-          <Input value={query} onChange={(event) => { setQuery(event.target.value); setPage(1); }} placeholder="Name or mobile" aria-label="Escort search" />
-        </label>
+        <div style={{flex: '1 1 260px'}}>
+          <EmployeeLookup
+            id="release-escort-search"
+            label="Escort search"
+            placeholder="Name or mobile"
+            value={query}
+            onChange={(next) => { setQuery(next); setPage(1); }}
+            onSelect={(employee) => { setQuery(employee.employee_mobile); setPage(1); }}
+            showIcon
+            showClear
+            minLength={2}
+            inputClassName="lookup-input"
+            rankedOnEnter={false}
+          />
+        </div>
         <label>Date from
           <Input type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1); }} aria-label="Date from" />
         </label>

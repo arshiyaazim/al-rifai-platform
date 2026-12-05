@@ -91,7 +91,7 @@ export async function POST(request: Request) {
     if (action === 'delete') {
       assertCapability(actor as never, 'review.decide');
       const kind = body.kind === 'cash_submission' ? 'cash_submission' : 'review_item';
-      return ok(await deletePendingReview(actor as never, id, kind));
+      return ok(await deletePendingReview(actor as never, id, kind, String(body.reason ?? '')));
     }
 
     if (action === 'decide') {

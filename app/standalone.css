@@ -1514,6 +1514,14 @@ a { color: #3b82f6; }
   color: var(--muted, #6b7280);
   pointer-events: none;
 }
+/* Leave room for the icon and the clear control; the icon itself disappears
+   once the field has a value, but the padding stays so text never jumps. */
+.cash-lookup--icon .cash-search-input,
+.cash-lookup--icon .lookup-input { padding-left: 32px; }
+.cash-lookup--clear .cash-search-input,
+.cash-lookup--clear .lookup-input { padding-right: 38px; }
+.cash-lookup-dual__field { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cash-lookup__menu--dual { width: 100%; }
 @media (max-width: 768px) {
   .lookup-input { height: 44px; }
   .cash-lookup__icon { top: 13px; }

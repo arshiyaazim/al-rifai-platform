@@ -287,6 +287,7 @@ export function CashTransactionsTable({
                 onChange={setSearch}
                 onSelect={selectEmployee}
                 inputClassName="cash-search-input"
+                rankedOnEnter={false}
               />
             </div>
             <Button type="submit" size="sm">Search</Button>

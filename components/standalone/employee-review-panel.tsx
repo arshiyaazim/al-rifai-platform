@@ -186,9 +186,10 @@ function EmployeeReviewSidebar({
   }
 
   async function remove() {
-    if (!window.confirm('Delete this pending employee submission permanently? If it targets an existing employee, that employee record is deleted too.')) return;
+    const reason = window.prompt('Delete this pending employee submission permanently? Reason (required):');
+    if (!reason || !reason.trim()) return;
     setBusy('delete'); setError('');
-    try { await reviewPost({action: 'delete', kind: 'review_item', id: row!.id}); onDone(); }
+    try { await reviewPost({action: 'delete', kind: 'review_item', id: row!.id, reason: reason.trim()}); onDone(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Delete failed.'); }
     finally { setBusy(''); }
   }

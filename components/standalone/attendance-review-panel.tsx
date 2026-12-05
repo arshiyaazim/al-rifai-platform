@@ -173,9 +173,10 @@ function AttendanceReviewModal({
   }
 
   async function remove() {
-    if (!window.confirm('Delete this pending attendance submission permanently? If it targets an existing attendance row, that row is deleted too.')) return;
+    const reason = window.prompt('Delete this pending attendance submission permanently? Reason (required):');
+    if (!reason || !reason.trim()) return;
     setBusy('delete'); setError('');
-    try { await reviewPost({action: 'delete', kind: 'review_item', id: row.id}); onDone(); }
+    try { await reviewPost({action: 'delete', kind: 'review_item', id: row.id, reason: reason.trim()}); onDone(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Delete failed.'); }
     finally { setBusy(''); }
   }

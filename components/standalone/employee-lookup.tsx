@@ -204,11 +204,16 @@ export function EmployeeLookup({
   }
 
   const listId = `${id}-suggestions`;
+  const wrapperClass = [
+    'cash-lookup',
+    showIcon ? 'cash-lookup--icon' : '',
+    showClear && value ? 'cash-lookup--clear' : '',
+  ].filter(Boolean).join(' ');
 
   return (
-    <div className={showIcon ? 'cash-lookup cash-lookup--icon' : 'cash-lookup'} ref={wrapperRef}>
+    <div className={wrapperClass} ref={wrapperRef}>
       <label htmlFor={id} className={hideLabel ? 'sr-only' : 'cash-lookup__label'}>{label}</label>
-      {showIcon ? <Search className="cash-lookup__icon" aria-hidden="true" /> : null}
+      {showIcon && !value ? <Search className="cash-lookup__icon" aria-hidden="true" /> : null}
       <input
         id={id}
         name={id}
@@ -449,60 +454,76 @@ export function EmployeeLookupDual({
   }
 
   return (
-    <div ref={root} style={{position: 'relative', display: 'grid', gridTemplateColumns: layout === 'horizontal' ? '1fr 1fr' : '1fr', gap: 8}}>
-      <label className="text-sm" style={{position: 'relative'}}>
-        Employee Name
+    <div
+      ref={root}
+      className="cash-lookup-dual"
+      style={{position: 'relative', display: 'grid', gridTemplateColumns: layout === 'horizontal' ? '1fr 1fr' : '1fr', gap: 8}}
+    >
+      <label className="cash-lookup-dual__field">
+        <span className="cash-lookup__label">Employee Name</span>
         <input
           value={name} disabled={disabled} autoComplete="off"
           onChange={(event) => { const next = event.target.value; setName(next); onChange?.(mobile, next); search('name', next); }}
           onFocus={() => { if (suggestions.length) setOpen(true); }}
           onKeyDown={(event) => { enterToFill(event, name); keyDown(event); }}
           placeholder="Type 2+ characters"
-          className={inputClassName}
-          style={{width: '100%'}}
+          className={inputClassName || 'lookup-input'}
         />
       </label>
-      <label className="text-sm" style={{position: 'relative'}}>
-        Employee Mobile
+      <label className="cash-lookup-dual__field">
+        <span className="cash-lookup__label">Employee Mobile / ID</span>
         <input
           value={mobile} disabled={disabled} autoComplete="off" inputMode="tel"
           onChange={(event) => { const next = event.target.value; setMobile(next); onChange?.(next, name); search('mobile', next); }}
           onFocus={() => { if (suggestions.length) setOpen(true); }}
           onKeyDown={(event) => { enterToFill(event, mobile); keyDown(event); }}
           placeholder="Type 3+ digits"
-          className={inputClassName}
-          style={{width: '100%'}}
+          className={inputClassName || 'lookup-input'}
         />
       </label>
       {open && (ranked?.length || suggestions.length) ? (
-        <div style={{position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 50, background: '#fff', border: '1px solid #d1d5db', borderRadius: 6, boxShadow: '0 8px 24px rgba(15,23,42,.15)', maxHeight: 240, overflowY: 'auto', marginTop: 4}}>
+        <div className="cash-lookup__menu cash-lookup__menu--dual" role="listbox" aria-label="Employee suggestions">
+          <div className="cash-lookup__head" aria-hidden="true">
+            <span>Name</span><span>Mobile / Employee ID</span>
+          </div>
           {ranked
             ? ranked.map((item, index) => (
                 <button
                   key={item.employee_mobile} type="button"
+                  role="option"
+                  className="cash-lookup__option"
+                  aria-selected={index === active}
                   onMouseEnter={() => setActive(index)}
                   onClick={() => choose({mobile: item.employee_mobile, name: item.preferred_name, designation: item.designation})}
-                  style={{display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', background: index === active ? '#dbeafe' : 'transparent', border: 0, cursor: 'pointer', fontSize: 13}}
                 >
-                  {item.preferred_name} <span className="muted">({item.employee_mobile})</span>
-                  <span className="pill" style={{marginLeft: 6, fontSize: 10}}>
-                    {item.match_type === 'mobile_exact'
-                      ? 'Exact match'
-                      : `${Number(item.similarity_score) >= 0.95 ? '★' : '~'}${Math.round(Number(item.similarity_score) * 100)}%`}
+                  <span className="cash-lookup__name">{item.preferred_name}</span>
+                  <span className="cash-lookup__mobile">
+                    {item.employee_mobile}{' '}
+                    <small>
+                      {item.match_type === 'mobile_exact'
+                        ? 'Exact match'
+                        : `${Number(item.similarity_score) >= 0.95 ? '★' : '~'}${Math.round(Number(item.similarity_score) * 100)}%`}
+                    </small>
                   </span>
                 </button>
               ))
             : suggestions.map((item, index) => (
                 <button
                   key={item.mobile} type="button"
+                  role="option"
+                  className="cash-lookup__option"
+                  aria-selected={index === active}
                   onMouseEnter={() => setActive(index)}
                   onClick={() => choose(item)}
-                  style={{display: 'block', width: '100%', textAlign: 'left', padding: '8px 12px', background: index === active ? '#dbeafe' : 'transparent', border: 0, cursor: 'pointer', fontSize: 13}}
                 >
-                  {field === 'mobile'
-                    ? <><Highlight text={item.mobile} query={query} /> <span className="muted">({item.name})</span></>
-                    : <><Highlight text={item.name} query={query} /> <span className="muted">({item.mobile})</span></>}
-                  {item.designation ? <span className="pill" style={{marginLeft: 6, fontSize: 10}}>{item.designation}</span> : null}
+                  <span className="cash-lookup__name">
+                    {field === 'mobile'
+                      ? <><Highlight text={item.mobile} query={query} /> <small>{item.name}</small></>
+                      : <><Highlight text={item.name} query={query} />{item.designation ? <small>{item.designation}</small> : null}</>}
+                  </span>
+                  <span className="cash-lookup__mobile">
+                    {field === 'mobile' ? item.name : item.mobile}
+                  </span>
                 </button>
               ))}
         </div>

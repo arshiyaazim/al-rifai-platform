@@ -180,3 +180,39 @@ Rollback was not executed because no critical validation failed.
 
 **No business routing, allowlist change, credential change or financial posting
 was performed during this cutover.**
+
+---
+
+## 2026-12-05 — v3.3.30-owner-fixes-20261205 (lookup + admin delete)
+
+**Release tag:** `v3.3.30-owner-fixes-20261205`
+**Image:** `local/al-rifai-platform:v3.3.30-owner-fixes-20261205`
+**Commit:** the commit carrying tag `v3.3.30-owner-fixes-20261205` (`HEAD` at deploy;
+the image label `org.opencontainers.image.revision` equals `git rev-parse HEAD`)
+**Database:** `alrifai_v2_phase3` (no schema change)
+**Rollback image:** `local/al-rifai-platform:v3.3.29-escort-client-alam-sir`
+
+### Scope
+- Shared employee lookup/type-ahead for Cash search, Add Payment, Vessel edit and
+  the Release search: one selection fills name + employee ID/mobile.
+- Cash search icon/padding/clear-button layout and Enter-to-filter behaviour.
+- Review Queue delete is admin-only and runs through an owner-role transaction.
+  The runtime role keeps `SELECT/INSERT/UPDATE` only; no grant was added.
+- Delete requires a reason and writes `REVIEW_DELETED` to `audit_events`.
+  Posted cash still requires reversal. A missing target row is tolerated so the
+  review item cannot get stuck.
+
+### Verification
+| Check | Result |
+|---|---|
+| `tsc --noEmit` | 0 errors |
+| lint | 0 errors, 1 pre-existing warning |
+| `test:unit` | 201/201 |
+| staging DB delete matrix | user blocked; admin deleted; audit written; missing target tolerated; pending cash deleted |
+| production health | app healthy; `/login` 200; pending review count unchanged (177) |
+
+### Not in this release
+Vessel office-assignment forwarding/confirmation/recovery/24-hour delete and the
+release one-row/alias/destination model remain scheduled for the next phase
+(migrations, worker and live-outbound verification required).
+

@@ -1,6 +1,6 @@
 import type {PoolClient} from 'pg';
 import {createHash, randomUUID} from 'node:crypto';
-import {rows, row, tx, text, optionalText, optionalMobile, isoDate, shift, DomainError, type Actor} from './db.ts';
+import {rows, row, tx, txOwner, text, optionalText, optionalMobile, isoDate, shift, DomainError, type Actor} from './db.ts';
 import {recordAudit, newId} from './audit.ts';
 import {emitDomainEvent} from '../realtime/server.ts';
 import {assertCapability, can} from './authz.ts';
@@ -617,9 +617,12 @@ export async function deletePendingReview(
   actor: Actor,
   id: string,
   kind: 'review_item' | 'cash_submission',
+  reason?: string,
 ) {
+  // Double gate: capability (ADMIN-only by policy) plus an explicit role check.
   if (!can(actor, 'review.decide')) throw new DomainError('CAPABILITY_REQUIRED', 403, 'review.decide');
-  return tx(async (client) => {
+  if (actor.role !== 'ADMIN') throw new DomainError('ADMIN_REQUIRED', 403);
+  return txOwner(async (client) => {
     if (kind === 'cash_submission') {
       const found = await client.query<{id: string; state: string; payload: Record<string, unknown>}>(
         'SELECT id, state, payload FROM cash_submissions WHERE id = $1 FOR UPDATE', [id],
@@ -652,6 +655,14 @@ export async function deletePendingReview(
         }
       }
       await client.query('DELETE FROM cash_submissions WHERE id = $1', [id]);
+      await recordAudit({
+        actor,
+        action: 'REVIEW_DELETED',
+        entity: 'cash_submission',
+        entityId: id,
+        detail: {kind, reason: reason ? String(reason).slice(0, 500) : null, domainDeleted},
+        source: 'WEB',
+      }, client);
       return {deleted: true, domainDeleted, kind, id};
     }
 
@@ -662,19 +673,35 @@ export async function deletePendingReview(
     const item = found.rows[0];
     if (item.state !== 'PENDING') throw new DomainError('REVIEW_NOT_PENDING', 409);
     let domainDeleted = false;
+    let targetMissing = false;
     if (item.target_ref && item.action !== 'CREATE') {
-      if (item.domain === 'EMPLOYEE') {
-        await deleteEmployee(actor, item.target_ref, client);
-        domainDeleted = true;
-      } else if (item.domain === 'PROGRAM') {
-        await hardDeleteProgram(client, item.target_ref);
-        domainDeleted = true;
-      } else if (item.domain === 'ATTENDANCE') {
-        await hardDeleteAttendance(client, item.target_ref);
-        domainDeleted = true;
+      try {
+        if (item.domain === 'EMPLOYEE') {
+          await deleteEmployee(actor, item.target_ref, client);
+          domainDeleted = true;
+        } else if (item.domain === 'PROGRAM') {
+          await hardDeleteProgram(client, item.target_ref);
+          domainDeleted = true;
+        } else if (item.domain === 'ATTENDANCE') {
+          await hardDeleteAttendance(client, item.target_ref);
+          domainDeleted = true;
+        }
+      } catch (error) {
+        // The target may already be gone (double delete, rolled-back import).
+        // The review row must still be removable, otherwise it is stuck forever.
+        if (!(error instanceof DomainError && error.status === 404)) throw error;
+        targetMissing = true;
       }
     }
     await client.query('DELETE FROM review_items WHERE id = $1', [id]);
+    await recordAudit({
+      actor,
+      action: 'REVIEW_DELETED',
+      entity: 'review_item',
+      entityId: id,
+      detail: {kind, domain: item.domain, reason: reason ? String(reason).slice(0, 500) : null, domainDeleted, targetMissing},
+      source: 'WEB',
+    }, client);
     return {deleted: true, domainDeleted, kind, id};
   }).then((result) => {
     emitDomainEvent('REVIEW', 'REVIEW_DELETED', id);

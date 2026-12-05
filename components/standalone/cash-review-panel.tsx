@@ -233,10 +233,11 @@ function CashReviewSidebar({
   }
 
   async function remove() {
-    if (!window.confirm('Delete this pending cash submission permanently? If it targets an existing transaction, that transaction is deleted too (posted rows are refused).')) return;
+    const reason = window.prompt('Delete this pending cash submission permanently? Reason (required):');
+    if (!reason || !reason.trim()) return;
     setBusy('delete'); setError('');
     try {
-      await reviewPost({action: 'delete', kind: 'cash_submission', id: row!.id});
+      await reviewPost({action: 'delete', kind: 'cash_submission', id: row!.id, reason: reason.trim()});
       onDone();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Delete failed.'); }
     finally { setBusy(''); }

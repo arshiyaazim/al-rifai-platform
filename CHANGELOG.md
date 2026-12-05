@@ -1,5 +1,38 @@
 # Changelog
 
+## v3.3.30-owner-fixes-20261205 — standardised lookup + admin-only review delete (2026-12-05)
+
+- Standardised employee lookup/type-ahead across the three operating domains
+  (Cash, Vessel, Release). Selecting a name now fills the employee ID/mobile and
+  vice versa; every box uses the shared `.cash-lookup` surface (header row,
+  hover, dark mode, clear control).
+- Cash transaction search: the magnifier hides as soon as the field has a value,
+  the input reserves 32px on the left and 38px on the right (clear control), and
+  Enter submits the filter form instead of opening the ranked lookup.
+- Add Payment and Vessel edit now use the same lookup component as the Cash
+  search; the Release page search is a name/mobile type-ahead with the same
+  visual language.
+- Review Queue “Delete” now runs through an owner-role transaction
+  (`txOwner`) that is reachable only after **both** the `review.decide`
+  capability check and an explicit `role === 'ADMIN'` check. The least-privilege
+  runtime role still has no DELETE grant; no migration or grant change.
+- Delete requires a reason; `REVIEW_DELETED` is written to `audit_events` with
+  actor, domain, reason and whether the domain row was deleted. Pending cash
+  submissions follow the same path; posted cash still refuses deletion and
+  requires reversal. A missing target row (double delete/rolled-back import) no
+  longer leaves the review item stuck.
+- No schema migration. Tests: `tsc --noEmit`, lint 0 errors,
+  `test:unit` 201/201, staging-database delete matrix (user blocked, admin
+  deleted, audit present, missing target tolerated, pending cash deleted),
+  production build.
+- Deployed as `local/al-rifai-platform:v3.3.30-owner-fixes-20261205`; rollback
+  tag `v3.3.29-escort-client-alam-sir`.
+- Not included in this release (next phase, requires migrations/worker/live
+  outbound tests): vessel office-assignment forwarding, forward-based
+  confirmation, recovery program creation, 24-hour soft/hard delete; release
+  one-row-per-program model, destination alias/release-point update, 24-hour
+  delete.
+
 ## v3.3.29-escort-client-alam-sir — fourth direct escort client (2026-11-27)
 
 - Registered **Escort Alam Sir** (`8801923008877` PN, `94107162673310` LID) as the

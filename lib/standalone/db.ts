@@ -19,12 +19,46 @@ export class DomainError extends Error {
 }
 
 let instance: Pool | undefined;
+let ownerInstance: Pool | undefined;
 
 export function pool(): Pool {
   if (!instance) {
     instance = createPool({role: 'review', readOnly: false, applicationName: 'al-rifai-standalone'}) as Pool;
   }
   return instance;
+}
+
+/**
+ * Owner-role pool. Used ONLY by explicitly admin-gated destructive actions that
+ * the least-privilege runtime role is not allowed to perform (DELETE). Never
+ * export it through route handlers or read paths.
+ */
+function ownerPool(): Pool {
+  if (!ownerInstance) {
+    ownerInstance = createPool({
+      role: 'app',
+      readOnly: false,
+      max: 2,
+      applicationName: 'al-rifai-owner-actions',
+    }) as Pool;
+  }
+  return ownerInstance;
+}
+
+/** Run `fn` in an owner-role transaction (admin-gated destructive actions). */
+export async function txOwner<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+  const client = await ownerPool().connect();
+  try {
+    await client.query('BEGIN');
+    const value = await fn(client);
+    await client.query('COMMIT');
+    return value;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function rows<T extends QueryResultRow = QueryResultRow>(

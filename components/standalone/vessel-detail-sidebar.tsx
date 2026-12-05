@@ -7,6 +7,7 @@ import {DetailSidebar} from '@/components/standalone/detail-sidebar';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Textarea} from '@/components/ui/textarea';
+import {EmployeeLookup} from '@/components/standalone/employee-lookup';
 import {cleanEmployeeName} from '@/lib/display-name';
 
 export type VesselProgram = {
@@ -205,9 +206,33 @@ export function VesselDetailSidebar({
               <dt className="text-muted-foreground">Master Mobile</dt>
               <dd>{editing ? <Input value={form.masterMobile} onChange={(e) => setForm({...form, masterMobile: e.target.value})} /> : dash(program.master_mobile)}</dd>
               <dt className="text-muted-foreground">Escort Name</dt>
-              <dd>{editing ? <Input value={form.escortName} onChange={(e) => setForm({...form, escortName: e.target.value})} /> : cleanEmployeeName(program.escort_name)}</dd>
+              <dd>{editing ? (
+                <EmployeeLookup
+                  id="vessel-edit-escort-name"
+                  label="Escort name"
+                  hideLabel
+                  value={form.escortName}
+                  onChange={(next) => setForm({...form, escortName: next})}
+                  onSelect={(employee) => setForm({...form, escortName: employee.preferred_name, escortMobile: employee.employee_mobile})}
+                  minLength={2}
+                  inputClassName="lookup-input"
+                  rankedOnEnter={false}
+                />
+              ) : cleanEmployeeName(program.escort_name)}</dd>
               <dt className="text-muted-foreground">Escort Mobile</dt>
-              <dd>{editing ? <Input value={form.escortMobile} onChange={(e) => setForm({...form, escortMobile: e.target.value})} /> : dash(program.escort_mobile)}</dd>
+              <dd>{editing ? (
+                <EmployeeLookup
+                  id="vessel-edit-escort-mobile"
+                  label="Escort mobile"
+                  hideLabel
+                  value={form.escortMobile}
+                  onChange={(next) => setForm({...form, escortMobile: next})}
+                  onSelect={(employee) => setForm({...form, escortMobile: employee.employee_mobile, escortName: employee.preferred_name})}
+                  minLength={3}
+                  inputClassName="lookup-input"
+                  rankedOnEnter={false}
+                />
+              ) : dash(program.escort_mobile)}</dd>
               <dt className="text-muted-foreground">Event Date</dt>
               <dd>{program.event_at ? new Date(program.event_at).toLocaleDateString('en-GB', {timeZone: 'Asia/Dhaka'}).replaceAll('/', '-') : '—'}</dd>
               <dt className="text-muted-foreground">Start</dt>
