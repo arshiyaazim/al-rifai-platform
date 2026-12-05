@@ -1,5 +1,31 @@
 # Changelog
 
+## v3.3.32-vessel-delete-grace-20261205 — 24-hour vessel delete grace (2026-12-05)
+
+- Migration `031` adds `voided_at`, `voided_by`, `void_reason` and
+  `voided_from_state` to `programs`, plus a partial purge index.
+- Admin delete now requires a reason and is a soft `VOIDED` state that keeps the
+  row restorable for 24 hours. `restoreProgram()` (admin + `vessel.command` +
+  reason) returns it to the state it had before the delete and audits
+  `PROGRAM_RESTORED`.
+- New program purge worker (`PROGRAM_PURGE_ENABLED`, 10-minute interval, first
+  tick after 30s) removes expired VOIDED programs in an owner-role transaction.
+  A program with an assignment or a delivered draft is a live connection and is
+  skipped (`PROGRAM_PURGE_SKIPPED`); `program_pay` is derived and cascades, so it
+  does not block the purge. Every purge stores the full row snapshot in
+  `audit_events` (`PROGRAM_PURGED`).
+- Non-admin delete continues to go to the Review Queue; no direct write.
+- Vessel detail UI asks for the delete reason and offers Restore while the
+  program is VOIDED.
+- Tests: typecheck, lint 0 errors, unit 204/204; staging DB matrix
+  (expired clean → purged, connected → skipped, 2-hour-old → restored,
+  audit rows written).
+- Deployed as `local/al-rifai-platform:v3.3.32-vessel-delete-grace-20261205`;
+  rollback `v3.3.31-vessel-parser-20261205`.
+- Not in this release: Review Queue row 24-hour auto-delete (cash excluded),
+  office-assignment forwarding/confirmation, CONFIRMED recovery, release
+  one-row/alias/destination.
+
 ## v3.3.31-vessel-parser-20261205 — real-world order parser fixtures (2026-12-05)
 
 - Vessel order parser now ignores a leading emoji/bullet when detecting a vessel

@@ -54,5 +54,17 @@ export async function register() {
     const code = error instanceof Error && /^[A-Z][A-Z0-9_]{3,80}$/.test(error.message) ? error.message : 'VESSEL_DRAFT_WORKER_FAILED';
     console.error(`Vessel draft delivery worker bootstrap failed (${code}).`);
   }
+  try {
+    const {startProgramPurgeWorker} = await import('./lib/program-purge-worker.ts');
+    const worker = startProgramPurgeWorker();
+    if (worker.started) {
+      console.error(`Program purge worker started (interval=${worker.intervalMs}ms).`);
+    } else {
+      console.error(`Program purge worker not started (${worker.reason ?? 'UNKNOWN'}).`);
+    }
+  } catch (error) {
+    const code = error instanceof Error && /^[A-Z][A-Z0-9_]{3,80}$/.test(error.message) ? error.message : 'PROGRAM_PURGE_WORKER_FAILED';
+    console.error(`Program purge worker bootstrap failed (${code}).`);
+  }
 
 }

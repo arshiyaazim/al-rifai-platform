@@ -44,23 +44,25 @@ export async function DELETE(request: Request, context: {params: Promise<{id: st
     assertCapability(actor as never, 'vessel.submit');
     const {id} = await context.params;
     const programId = decodeURIComponent(id);
+    let reason = '';
+    try {
+      const body = await request.clone().json() as {reason?: string};
+      reason = String(body?.reason ?? '').trim();
+    } catch {
+      // A DELETE without a JSON body has no reason.
+    }
+    if (!reason) return ok({error: 'DELETE_REASON_REQUIRED'}, 400);
+    reason = reason.slice(0, 500);
     if (!can(actor as never, 'vessel.command')) {
       const review = await submitForReview(actor as never, {
         domain: 'PROGRAM',
         action: 'DELETE',
         targetRef: programId,
-        payload: {reason: 'Delete requested from vessel register'},
+        payload: {reason},
       });
       return ok({pending: true, review}, 202);
     }
     assertCapability(actor as never, 'vessel.command');
-    let reason = 'Deleted from vessel register';
-    try {
-      const body = await request.clone().json() as {reason?: string};
-      if (body?.reason) reason = String(body.reason).slice(0, 500);
-    } catch {
-      // DELETE without a JSON body is allowed; the default reason is audited.
-    }
     const result = await voidProgram(actor as never, programId, reason);
     return ok(result);
   } catch (error) {

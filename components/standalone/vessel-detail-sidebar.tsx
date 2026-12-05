@@ -128,7 +128,8 @@ export function VesselDetailSidebar({
 
   const remove = async () => {
     if (!detail) return;
-    if (!window.confirm(`Delete ${detail.program.mother_vessel} → ${detail.program.lighter_vessel}? This request goes through review.`)) return;
+    const reason = window.prompt(`Delete ${detail.program.mother_vessel} → ${detail.program.lighter_vessel}? Reason (required):`);
+    if (!reason || !reason.trim()) return;
     setDeleting(true);
     try {
       const token = await csrfToken();
@@ -136,7 +137,7 @@ export function VesselDetailSidebar({
         method: 'DELETE',
         credentials: 'same-origin',
         headers: {'Content-Type': 'application/json', 'X-CSRF-Token': token},
-        body: JSON.stringify({reason: 'Deleted from vessel sidebar'}),
+        body: JSON.stringify({reason: reason.trim()}),
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body.error ?? `HTTP_${response.status}`);
@@ -149,6 +150,30 @@ export function VesselDetailSidebar({
       onClose();
     } catch (cause) {
       toast.error(cause instanceof Error ? cause.message : 'Delete failed.', {duration: Infinity});
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const restore = async () => {
+    if (!detail) return;
+    const reason = window.prompt('Restore this vessel program? Reason (required):');
+    if (!reason || !reason.trim()) return;
+    setDeleting(true);
+    try {
+      const token = await csrfToken();
+      const response = await fetch(`/api/vessel/${encodeURIComponent(detail.program.id)}/restore`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json', 'X-CSRF-Token': token},
+        body: JSON.stringify({reason: reason.trim()}),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(body.error ?? `HTTP_${response.status}`);
+      toast.success('Program restored.');
+      onUpdated?.();
+    } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : 'Restore failed.', {duration: Infinity});
     } finally {
       setDeleting(false);
     }
@@ -187,6 +212,11 @@ export function VesselDetailSidebar({
             {(canSubmit || canCommand) && program.state !== 'VOIDED' ? (
               <Button type="button" size="sm" variant="outline" disabled={deleting} onClick={() => void remove()}>
                 {deleting ? 'Deleting…' : 'Delete'}
+              </Button>
+            ) : null}
+            {canCommand && program.state === 'VOIDED' ? (
+              <Button type="button" size="sm" variant="outline" disabled={deleting} onClick={() => void restore()}>
+                {deleting ? 'Restoring…' : 'Restore'}
               </Button>
             ) : null}
           </>

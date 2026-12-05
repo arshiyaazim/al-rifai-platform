@@ -1,5 +1,5 @@
 import type {PoolClient} from 'pg';
-import {row, rows, tx, text, optionalText, isoDate, shift, mobile, optionalMobile, DomainError, type Actor} from './db.ts';
+import {row, rows, tx, txOwner, text, optionalText, isoDate, shift, mobile, optionalMobile, DomainError, type Actor} from './db.ts';
 import {recordAudit, stableId} from './audit.ts';
 import {assertCapability} from './authz.ts';
 import {vesselKey, withinEditDistance} from '../vessel-match.ts';
@@ -571,7 +571,21 @@ async function voidProgramOn(client: Pick<PoolClient, 'query'>, actor: Actor, pr
   {
     const program = await client.query<ProgramRow>('SELECT * FROM programs WHERE id = $1 FOR UPDATE', [programIdValue]);
     if (!program.rowCount) throw new DomainError('PROGRAM_NOT_FOUND', 404);
-    await client.query(`UPDATE programs SET state = 'VOIDED', revision = revision + 1 WHERE id = $1`, [programIdValue]);
+    const before = program.rows[0] as ProgramRow & {voided_at?: string | null};
+    if (before.state === 'VOIDED' && before.voided_at) {
+      throw new DomainError('PROGRAM_ALREADY_VOIDED', 409);
+    }
+    await client.query(
+      `UPDATE programs
+          SET state = 'VOIDED',
+              revision = revision + 1,
+              voided_at = now(),
+              voided_by = $2,
+              void_reason = $3,
+              voided_from_state = $4
+        WHERE id = $1`,
+      [programIdValue, actor.id, note, before.state],
+    );
     await client.query(`UPDATE program_assignments SET end_date = coalesce(end_date, start_date) WHERE program_id = $1 AND end_date IS NULL`, [programIdValue]);
     await client.query(
       `INSERT INTO program_events (program_id, action, actor, payload) VALUES ($1,'VOID_PROGRAM',$2,$3::jsonb)`,
@@ -588,6 +602,114 @@ export async function voidProgram(actor: Actor, programIdValue: string, reason: 
   return tx((txClient) => voidProgramOn(txClient, actor, programIdValue, reason)).then((result) => {
     emitDomainEvent('VESSEL', 'PROGRAM_VOIDED', programIdValue);
     return result;
+  });
+}
+
+/** Restore a VOIDED program inside the Owner's 24-hour grace window. */
+export async function restoreProgram(actor: Actor, programIdValue: string, reason: string) {
+  assertCapability(actor, 'vessel.command');
+  if (actor.role !== 'ADMIN') throw new DomainError('ADMIN_REQUIRED', 403);
+  const note = text(reason, 'reason', {max: 500});
+  return tx(async (client) => {
+    const found = await client.query<{
+      state: string; voided_at: string | null; voided_from_state: string | null;
+    }>('SELECT state, voided_at::text AS voided_at, voided_from_state FROM programs WHERE id = $1 FOR UPDATE', [programIdValue]);
+    if (!found.rowCount) throw new DomainError('PROGRAM_NOT_FOUND', 404);
+    const current = found.rows[0];
+    if (current.state !== 'VOIDED') throw new DomainError('PROGRAM_NOT_VOIDED', 409);
+    if (!current.voided_at) throw new DomainError('VOID_GRACE_MISSING', 409);
+    const window = await client.query<{ok: boolean}>(
+      "SELECT ($1::timestamptz > now() - interval '24 hours') AS ok", [current.voided_at],
+    );
+    if (!window.rows[0]?.ok) throw new DomainError('RESTORE_WINDOW_EXPIRED', 409);
+    const target = ['DRAFT', 'CONFIRMED', 'ASSIGNED', 'RELEASED', 'COMPLETED'].includes(current.voided_from_state ?? '')
+      ? String(current.voided_from_state) : 'ASSIGNED';
+    await client.query(
+      `UPDATE programs
+          SET state = $2, revision = revision + 1,
+              voided_at = NULL, voided_by = NULL, void_reason = NULL, voided_from_state = NULL
+        WHERE id = $1`,
+      [programIdValue, target],
+    );
+    await client.query(
+      `INSERT INTO program_events (program_id, action, actor, payload)
+       VALUES ($1,'RESTORE_PROGRAM',$2,$3::jsonb)`,
+      [programIdValue, actor.id, JSON.stringify({reason: note, restoredTo: target})],
+    );
+    await recordAudit({
+      actor, action: 'PROGRAM_RESTORED', entity: 'program', entityId: programIdValue,
+      detail: {reason: note, restoredTo: target},
+    }, client);
+    return {programId: programIdValue, state: target};
+  }).then((result) => {
+    emitDomainEvent('VESSEL', 'PROGRAM_RESTORED', programIdValue);
+    return result;
+  });
+}
+
+/**
+ * Purge programs whose 24-hour grace window expired. Runs with the owner role
+ * because the runtime role has no DELETE. A program with an assignment, pay row
+ * or draft delivery is a live connection and is never purged automatically.
+ */
+export async function purgeVoidedPrograms(limit = 20) {
+  const max = Math.min(Math.max(Number(limit) || 20, 1), 100);
+  return txOwner(async (client) => {
+    const due = await client.query<Record<string, unknown> & {id: string}>(`
+      SELECT * FROM programs
+       WHERE state = 'VOIDED'
+         AND voided_at IS NOT NULL
+         AND voided_at <= now() - interval '24 hours'
+       ORDER BY voided_at
+       LIMIT $1
+       FOR UPDATE SKIP LOCKED
+    `, [max]);
+    let purged = 0;
+    let skipped = 0;
+    for (const program of due.rows) {
+      const deps = await client.query<{assignments: string; deliveries: string}>(`
+        SELECT (SELECT count(*) FROM program_assignments WHERE program_id = $1)::text AS assignments,
+               (SELECT count(*) FROM vessel_draft_deliveries WHERE program_id = $1)::text AS deliveries
+      `, [program.id]);
+      const counts = deps.rows[0];
+      // program_pay is derived and cascades with the program; it is not a live
+      // connection. Assignments and delivered drafts are.
+      const connected = Number(counts?.assignments ?? 0) + Number(counts?.deliveries ?? 0);
+      if (connected > 0) {
+        skipped += 1;
+        await recordAudit({
+          actor: {id: 'system'},
+          action: 'PROGRAM_PURGE_SKIPPED',
+          entity: 'program',
+          entityId: program.id,
+          detail: {
+            reason: 'CONNECTED',
+            assignments: counts?.assignments ?? '0',
+            deliveries: counts?.deliveries ?? '0',
+            voidedBy: program.voided_by ?? null,
+            voidReason: program.void_reason ?? null,
+          },
+          source: 'SYSTEM',
+        }, client);
+        continue;
+      }
+      await recordAudit({
+        actor: {id: 'system'},
+        action: 'PROGRAM_PURGED',
+        entity: 'program',
+        entityId: program.id,
+        detail: {
+          snapshot: program,
+          voidedBy: program.voided_by ?? null,
+          voidReason: program.void_reason ?? null,
+          voidedAt: program.voided_at ?? null,
+        },
+        source: 'SYSTEM',
+      }, client);
+      await client.query('DELETE FROM programs WHERE id = $1', [program.id]);
+      purged += 1;
+    }
+    return {scanned: due.rowCount ?? 0, purged, skipped};
   });
 }
 

@@ -249,3 +249,37 @@ Office-assignment forwarding/confirmation, CONFIRMED recovery, vessel-only
 24-hour delete, review-row soft delete (cash excluded), release one-row/alias/
 destination.
 
+
+---
+
+## 2026-12-05 — v3.3.32-vessel-delete-grace-20261205 (24-hour vessel delete)
+
+**Release tag:** `v3.3.32-vessel-delete-grace-20261205`
+**Image:** `local/al-rifai-platform:v3.3.32-vessel-delete-grace-20261205`
+**Commit:** the commit carrying the tag (`HEAD` at deploy; image label
+`org.opencontainers.image.revision` equals `git rev-parse HEAD`)
+**Database:** `alrifai_v2_phase3`; migration `031` applied
+(`voided_at/by/reason/from_state`, purge index)
+**Rollback image:** `local/al-rifai-platform:v3.3.31-vessel-parser-20261205`
+
+### Scope
+- Admin delete requires a reason, soft-voids the program and keeps it restorable
+  for 24 hours. Restore is admin-only and audited.
+- Purge worker removes expired VOIDED programs only when no assignment or
+  delivered draft exists; every purge/skip is audited, purge keeps a snapshot.
+- Non-admin delete still routes to review.
+- UI prompts for the reason and shows Restore for VOIDED programs.
+
+### Verification
+| Check | Result |
+|---|---|
+| typecheck | 0 errors |
+| lint | 0 errors, 1 pre-existing warning |
+| unit | 204/204 |
+| staging purge matrix | expired clean purged; connected skipped; 2h-old restored; audit rows present |
+| production health | app healthy; `/login` 200 |
+
+### Not in this release
+Review Queue row 24-hour auto-delete (cash excluded), office-assignment
+forwarding/confirmation, CONFIRMED recovery, release one-row/alias/destination.
+
